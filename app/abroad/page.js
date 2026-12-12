@@ -28,8 +28,21 @@ export default function Abroad(){
    </div>
    <div>{SG.map(([k,l])=><span key={k} className={'chip'+(seg===k?' on':'')} role="button" tabIndex={0} onClick={()=>setSeg(k)} onKeyDown={e=>e.key==='Enter'&&setSeg(k)}>{l}</span>)}</div>
   </div>
+  {cname&&<div className="card" style={{marginBottom:14,borderLeft:'4px solid var(--g700)'}}>
+   <h3 style={{marginTop:0}}>{t(`${cname}: শুরু করুন এখান থেকে`,`${cname}: start here`)}</h3>
+   <ol style={{paddingLeft:20,margin:'6px 0 12px'}}>
+    <li>{t('আপনার এলাকার বাংলাদেশ দূতাবাস বা হাইকমিশন খুঁজুন।','Find the Bangladesh embassy or high commission for your area.')}</li>
+    <li>{t('পাসপোর্ট আবেদনে সঠিক মিশন বেছে নিন।','Choose the correct mission in your passport application.')}</li>
+    <li>{t('ফি ও সময় মিশনে নিশ্চিত করুন।','Confirm fees and timings with the mission.')}</li>
+   </ol>
+   <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+    <a className="btn sm" href="https://mofa.gov.bd" target="_blank" rel="noreferrer">{t('মিশনের তালিকা (MOFA)','Mission list (MOFA)')}</a>
+    <a className="btn alt sm" href="https://www.epassport.gov.bd" target="_blank" rel="noreferrer">{t('ই-পাসপোর্ট পোর্টাল','e-Passport portal')}</a>
+   </div>
+  </div>}
   <div className="g2">{list.map(s=><div key={s.id} className="card">
    <h3 style={{marginTop:0}}>{t.p(s,'title')}</h3>
+   {cname&&<span className="badge">{cname}</span>}
    <p className="mut" style={{fontSize:13}}>{t.p(s,'office')}</p>
    {s.checklist&&<ul style={{paddingLeft:18,fontSize:14,margin:'8px 0'}}>{s.checklist.slice(0,3).map(([b,e],i)=><li key={i}>{t(b,e)}</li>)}</ul>}
    <p className="mut" style={{fontSize:12}}>{t('সংবাদ/মিশনের সূত্র, অফিসিয়াল সাইটে যাচাই করুন। সংগ্রহ:','From news/mission sources, verify on the official site. Retrieved:')} {s.retrieved}</p>
