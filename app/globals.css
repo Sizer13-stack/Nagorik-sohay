@@ -128,3 +128,7 @@ a.card::after{content:'';position:absolute;left:18px;right:18px;top:-1px;height:
 body{padding-top:4px}
 body::before{content:'';position:fixed;left:0;right:0;top:0;height:4px;background:#006a4e;z-index:60}
 .side{top:4px;height:calc(100vh - 4px)}.topbar{top:4px}
+
+.side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.side>*,.side a.l{flex-shrink:0}
+@media(max-width:900px){.side{height:100dvh}}
