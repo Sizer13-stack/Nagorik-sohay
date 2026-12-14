@@ -1,6 +1,7 @@
 // MCP server (Streamable HTTP, stateless). Read-only tools over verified service records and public report status.
 import {SEED_KB} from '../../../lib/kb';
 import {retrieve} from '../../../lib/store';
+import {hybrid} from '../../../lib/hybrid';
 import {sb,sbOn,pub,idOk,SEL} from '../../../lib/sb';
 import {limited} from '../../../lib/claude';
 export const dynamic='force-dynamic';
@@ -15,7 +16,9 @@ const text=(v,isError=false)=>({content:[{type:'text',text:typeof v==='string'?v
 
 async function call(name,args={}){
  if(name==='search_services'){
-  const hits=retrieve(String(args.query||'').slice(0,500),SEED_KB,3).map(({s})=>({title:s.title_en||s.title,text:s.text_en||s.text,source:s.url,retrieved:s.retrieved,trust:s.trust,pending:!!s.pending}));
+  const q=String(args.query||'').slice(0,500);
+  const h=await hybrid(q,retrieve(q,SEED_KB,3).map(r=>r.s),'en',3);
+  const hits=h.chunks.map(c=>SEED_KB.find(s=>s.id===c.id)).filter(Boolean).map(s=>({retrieval:h.mode,title:s.title_en||s.title,text:s.text_en||s.text,source:s.url,retrieved:s.retrieved,trust:s.trust,pending:!!s.pending}));
   return text(hits.length?hits:'No verified record found. Call the 333 helpline or contact the local office.');
  }
  if(name==='track_report'){
