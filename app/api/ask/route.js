@@ -37,7 +37,7 @@ async function handle(req){const errs=[];if(limited(req))return Response.json({f
 const cache=globalThis.__ansCache??=new Map();
 export async function POST(req){
  const b=await req.clone().json().catch(()=>({}));
- const key=(b.history&&b.history.length)||b.loc?null:(b.lang||'bn')+'|'+(b.chunks||[]).map(c=>c&&c.id).join(',')+'|'+String(b.question||'').trim().toLowerCase().slice(0,500);
+ const key=(b.history&&b.history.length)||b.loc?null:(b.lang||'bn')+'|'+(b.chunks||[]).map(c=>c.id)+'|'+(b.chunks||[]).map(c=>c&&c.id).join(',')+'|'+String(b.question||'').trim().toLowerCase().slice(0,500);
  const hit=key&&cache.get(key);
  if(hit&&Date.now()-hit.t<600000)return Response.json({...hit.j,cached:true,trace:{...(hit.j.trace||{}),route:'cache'}});
  const res=await handle(req);
