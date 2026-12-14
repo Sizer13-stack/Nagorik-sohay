@@ -8,10 +8,12 @@ const WEB1=['gov.bd'];
 const WEB2=['bangladesh.gov.bd','mofa.gov.bd','bmet.gov.bd','probashi.gov.bd','wewb.gov.bd','mygov.bd','nidw.gov.bd','services.nidw.gov.bd','epassport.gov.bd','dip.gov.bd','nbr.gov.bd','brta.gov.bd','bdris.gov.bd','land.gov.bd','dncc.gov.bd','dscc.gov.bd','a2i.gov.bd'];
 async function web(messages,l){const mk=d=>({system:WSYS(l),messages,max:1000,tools:[{type:'web_search_20250305',name:'web_search',max_uses:3,allowed_domains:d}]});
  let r=await claude(mk(WEB1));if(r.error&&r.error!=='no_key'&&r.error!=='network')r=await claude(mk(WEB2));return r}
-export async function POST(req){const errs=[];if(limited(req))return Response.json({fallback:true,error:'rate'},{status:429});
+async function handle(req){const errs=[];if(limited(req))return Response.json({fallback:true,error:'rate'},{status:429});
  const {question='',lang='bn',chunks=[],history=[],loc=''}=await req.json();const q=String(question).slice(0,500);
  let h=history.slice(-6).filter(m=>m&&m.content&&['user','assistant'].includes(m.role)).map(m=>({role:m.role,content:String(m.content).slice(0,600)}));while(h.length&&h[0].role!=='user')h.shift();
  const hist=[];h.forEach(m=>{const l=hist[hist.length-1];if(l&&l.role===m.role)l.content+='\n'+m.content;else hist.push(m)});if(hist.length&&hist[hist.length-1].role==='user')hist.pop();
+ const cave=t=>t.replace(/\b(the|a|an|please|kindly|just|really|very|actually|basically)\b\s*/gi,'').replace(/\s+/g,' ').trim();// Caveman: strip filler from older English turns only
+ for(let i=0;i<hist.length;i++)if(!/[\u0980-\u09FF]/.test(hist[i].content))hist[i]={...hist[i],content:cave(hist[i].content)};
  let kbj=null,ids=[];let real=chunks.filter(c=>!/এখনও যোগ হয়নি|has not been added yet/.test(String(c.text)));
  const hy=await hybrid(q,real,lang);real=hy.chunks;
  if(real.length){const src=real.slice(0,4).map(c=>`[${c.id}] ${c.title}\nOffice: ${c.office}\n${String(c.text).slice(0,3000)}`).join('\n\n');
@@ -30,3 +32,15 @@ export async function POST(req){const errs=[];if(limited(req))return Response.js
    if(ans)return Response.json({mode:'general',answer:ans,source_ids:[],confidence:conf,needs_human:conf==='low',trace:{retrieval:hy.mode,route:'general',model:gr.model,retrieved:real.slice(0,4).map(c=>c.id),used:[]}})}}
  if(kbj&&kbj.answer)return Response.json({mode:'kb',answer:String(kbj.answer),source_ids:ids,confidence:'low',needs_human:true,trace:{retrieval:hy.mode,route:'kb-low',model:MODELS.main,retrieved:real.slice(0,4).map(c=>c.id),used:ids}});
  return Response.json({mode:'none',answer:(process.env.DEBUG_AI&&errs.length?'[debug '+errs.join(' | ')+'] ':'')+(lang==='en'?"I'm not sure. I could not find a clear official answer. Please contact the responsible office or call the 333 helpline.":'আমি নিশ্চিত নই। স্পষ্ট সরকারি উত্তর খুঁজে পাইনি। দায়িত্বপ্রাপ্ত অফিসে যোগাযোগ করুন বা ৩৩৩ হেল্পলাইনে ফোন করুন।'),source_ids:[],confidence:'low',needs_human:true,trace:{retrieval:hy.mode,route:'none',model:null,retrieved:real.slice(0,4).map(c=>c.id),used:[]}})}
+
+// In-memory response cache (per serverless instance): identical first-turn questions skip every API call.
+const cache=globalThis.__ansCache??=new Map();
+export async function POST(req){
+ const b=await req.clone().json().catch(()=>({}));
+ const key=(b.history&&b.history.length)||b.loc?null:(b.lang||'bn')+'|'+String(b.question||'').trim().toLowerCase().slice(0,500);
+ const hit=key&&cache.get(key);
+ if(hit&&Date.now()-hit.t<1800000)return Response.json({...hit.j,cached:true,trace:{...(hit.j.trace||{}),route:'cache'}});
+ const res=await handle(req);
+ if(key&&res.status===200){const j=await res.clone().json().catch(()=>null);
+  if(j&&j.mode&&j.mode!=='none'&&j.confidence!=='low'){if(cache.size>200)cache.clear();cache.set(key,{t:Date.now(),j})}}
+ return res}
