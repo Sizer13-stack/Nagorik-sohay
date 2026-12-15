@@ -1,0 +1,103 @@
+{
+ "name": "Nagorik Sohay report alerts",
+ "nodes": [
+  {
+   "id": "1",
+   "name": "Every 5 minutes",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    230,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 5
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "2",
+   "name": "Get reports",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    460,
+    0
+   ],
+   "parameters": {
+    "url": "https://nagorik-sohay-v2.vercel.app/api/reports",
+    "options": {}
+   }
+  },
+  {
+   "id": "3",
+   "name": "New high priority only",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    690,
+    0
+   ],
+   "parameters": {
+    "jsCode": "const d=$getWorkflowStaticData('global');\nconst seen=d.seen||[];\nconst reports=$input.first().json.reports||[];\nconst fresh=reports.filter(r=>r.priority==='high'&&r.status!=='done'&&!seen.includes(r.id));\nd.seen=[...seen,...fresh.map(r=>r.id)].slice(-500);\nreturn fresh.map(r=>({json:{message:`High priority report ${r.id}: ${r.desc_en||r.cat}, ward ${r.ward} (${r.status})${r.is_mock?' [sample data]':''}`}}));"
+   }
+  },
+  {
+   "id": "4",
+   "name": "Telegram alert",
+   "type": "n8n-nodes-base.telegram",
+   "typeVersion": 1.2,
+   "position": [
+    920,
+    0
+   ],
+   "parameters": {
+    "chatId": "PUT_YOUR_CHAT_ID",
+    "text": "={{ $json.message }}",
+    "additionalFields": {}
+   }
+  }
+ ],
+ "connections": {
+  "Every 5 minutes": {
+   "main": [
+    [
+     {
+      "node": "Get reports",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Get reports": {
+   "main": [
+    [
+     {
+      "node": "New high priority only",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "New high priority only": {
+   "main": [
+    [
+     {
+      "node": "Telegram alert",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {}
+}
